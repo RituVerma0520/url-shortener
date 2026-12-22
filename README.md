@@ -13,8 +13,10 @@ Creation, redirects, forwarding, cleanup, UI and deployment are future work.
 - **Remote CI** — standard GitHub-hosted Linux only. The Foundation workflow
   checks Python and validates Compose. The manual Docker capability workflow
   checks the Engine, Compose and hello-world. See [workflow runs](https://github.com/RituVerma0520/url-shortener/actions)
-  for actual outcomes. Building the five-service stack and verifying database
-  persistence, cache expiration and networking are separate future checks.
+  for actual outcomes. [Manual integration on 4f593f7](https://github.com/RituVerma0520/url-shortener/actions/runs/51030452497)
+  passed five-service startup, six probes, networking, PostgreSQL persistence,
+  Redis expiry, independent restarts and cleanup. See the [verifier](scripts/verify_infrastructure.py).
+  The subsequent evidence commit updates documentation only.
 - **Public deployment** — none. Future HTTPS hosting must run independently
   of CI and developer machines within the zero-cost policy.
 
@@ -60,7 +62,7 @@ Stop each server with Ctrl+C.
 
 ## Compose
 
-These commands illustrate future remote integration tests on a disposable
+These commands illustrate remote integration tests on a disposable
 Linux runner. They are outside the capability check. Use a unique Compose
 project and a temporary password in the same job. No local installation.
 
@@ -83,7 +85,7 @@ docker compose down
 ```
 
 Expect five healthy containers, accepting connections, PONG and six health
-responses. These are expected results pending Docker Engine verification.
+responses. The automated runner verified these contracts. These example commands illustrate a subset.
 For just one container use e.g. `docker compose up -d --wait read-service`.
 Use down only for this project you started. Keep the pgdata volume. Never add
 -v when preserving data. Redis contents are disposable.
@@ -125,5 +127,5 @@ For a lock mismatch check Python and uv versions and review manifest changes.
   [pending regressions](docs/testing/redirect-regression-spec.md) and
   [engineering rules](AGENTS.md).
 
-Complete the remote verification and learning checkpoints first. Phase 2 requires separate authorization for PostgreSQL schema, constraints,
+The Phase 1.3 learning review remains separately gated. Phase 2 requires separate authorization for PostgreSQL schema, constraints,
 sequence, indexes, idempotency storage and Alembic migrations.

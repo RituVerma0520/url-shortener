@@ -4,9 +4,7 @@ Review only material changes. Move resolved evidence into the [report](IMPLEMENT
 
 ## Immediate gates and dependencies
 
-| ID · category | Severity · phase | Issue and evidence | Options and recommendation | Owner intervention | Status |
-| --- | --- | --- | --- | --- | --- |
-| B04 Infrastructure | High · 1.2C | Runner and hello-world passed. Application builds and the five-service stack remain untested. | Execute bounded isolated verification. | Only beyond approved scope | Authorized, pending evidence |
+No unresolved infrastructure blocker. B04 closed after [successful retest](IMPLEMENTATION_REPORT.md). Phase 1.3 requires independent authorization.
 
 ## Future architectural decisions
 

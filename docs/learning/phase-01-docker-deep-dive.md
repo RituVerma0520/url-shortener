@@ -3,8 +3,7 @@
 Read this alongside [Dockerfile](../../Dockerfile) and [compose.yaml](../../compose.yaml).
 Docker commands illustrate Linux runner exercises. Desktop and local examples
 explain platform differences only. Do not install local infrastructure.
-Only the manual capability job is in scope for 1.2B. Compose labs require
-separate 1.2C approval. Unless explicitly
+The 1.2B capability and 1.2C integration jobs are separate. The evidence sections identify what actually ran. Unless explicitly
 marked observed, results describe expectations. Use a separate Compose project
 for experiments and never reuse a volume containing user data.
 
@@ -101,7 +100,7 @@ outside both source trees. A Git ignore rule alone cannot protect a build.
 | 14 | CMD sets the default exec-form gateway command. Compose overrides it per service. Python receives stop signals directly and Uvicorn can exit lifespan. | A plain run could inherit the base interpreter command. A shell wrapper must use exec or forward signals correctly. |
 
 The two-stage design narrows the final image. It still depends on public
-package access during a cold build. A trusted mirror must supply the locked
+package access during a cold build. The configured package source must supply the locked
 artifacts. Never bypass hash checks or bake access tokens into layers.
 
 ## 5. Compose walkthrough
@@ -133,12 +132,12 @@ reachability. No depends_on relationships force unused dependencies to start.
 | 14–18 | services starts the actual definitions. gateway merges *app and runs python -m services.gateway. Host GATEWAY_PORT defaults to 8000 on 127.0.0.1 and maps to 8000 inside. |
 | 19–22 | read-service merges the same map, selects services.read and publishes READ_PORT or 8001 to internal 8000. |
 | 23–26 | write-service selects services.write. WRITE_PORT defaults to 8002. These are distinct processes and network namespaces. |
-| 27–32 | postgres uses 17.12-alpine. POSTGRES_USER and POSTGRES_DB default to shortener. :? rejects missing or empty POSTGRES_PASSWORD at interpolation time, even for some single-service commands. Initial credentials configure a fresh data directory only. |
-| 33–34 | pgdata is mounted at /var/lib/postgresql/data for PostgreSQL 17. The project name scopes the volume. |
-| 35–39 | CMD-SHELL runs pg_isready. Double dollars defer expansion to the container shell. Quoted user and DB select the target. Five-second intervals, three-second timeout and ten failures apply. Readiness is not authenticated SQL verification. |
-| 40–42 | redis uses 7.4.12-alpine. redis-server gets an empty save schedule, appendonly no, REDIS_MAXMEMORY_MB or 128 followed by mb, and allkeys-lru eviction. Memory pressure can evict even permanent keys. This is a Redis data budget, not a container memory ceiling. |
-| 43–47 | The shell pipes redis-cli ping to grep -qx PONG. Exact output determines success with the same timing as PostgreSQL. It does not test expiration. |
-| 49–50 | Top-level volumes declares pgdata. Compose creates a default project network implicitly. Neither datastore publishes host ports. |
+| 27–34 | postgres uses 17.12-alpine. POSTGRES_USER and POSTGRES_DB default to shortener. :? rejects missing or empty POSTGRES_PASSWORD at interpolation time, even for some single-service commands. POSTGRES_INITDB_ARGS requests SCRAM for TCP, including loopback. Initialization settings apply only to a fresh data directory. |
+| 35–36 | pgdata is mounted at /var/lib/postgresql/data for PostgreSQL 17. The project name scopes the volume. |
+| 37–41 | CMD-SHELL runs pg_isready. Double dollars defer expansion to the container shell. Quoted user and DB select the target. Five-second intervals, three-second timeout and ten failures apply. Readiness is not authenticated SQL verification. |
+| 42–44 | redis uses 7.4.12-alpine. redis-server gets an empty save schedule, appendonly no, REDIS_MAXMEMORY_MB or 128 followed by mb, and allkeys-lru eviction. Memory pressure can evict even permanent keys. This is a Redis data budget, not a container memory ceiling. |
+| 45–49 | The shell pipes redis-cli ping to grep -qx PONG. Exact output determines success with the same timing as PostgreSQL. It does not test expiration. |
+| 51–52 | Top-level volumes declares pgdata. Compose creates a default project network implicitly. Neither datastore publishes host ports. |
 
 Compose first interpolates the shell and .env. Only declared environment
 entries enter containers. Native Python reads process variables directly.
@@ -272,8 +271,8 @@ data directory is unsafe. Replication, failover and backups require their
 own design. A disposable cache still needs outage planning.
 
 A registry distributes built artifacts. CI can build once, test that image,
-scan it and record its digest. CD would promote an approved artifact. Current
-GitHub Actions checks Python and validates Compose YAML only. It cannot catch
+scan it and record its digest. CD would promote an approved artifact. The automatic
+Foundation workflow checks Python and validates Compose YAML only. It cannot catch
 a failed image pull, broken Linux wheel or unhealthy container. Future Docker
 smoke checks need bounded waits and project-scoped shutdown.
 
@@ -329,7 +328,7 @@ this lab on a nearly full disk. All commands below are illustrative.
    credentials without exposing the password on the command line.
 
    ```sh
-   docker compose exec -T postgres sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT version(), 1;"'
+   docker compose exec -T postgres sh -ec 'PGPASSWORD="$POSTGRES_PASSWORD" psql -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT version(), 1;"'
    ```
 
 8. **Prove persistence.** Only on a new isolated lab database, record
@@ -467,13 +466,13 @@ this lab on a nearly full disk. All commands below are illustrative.
 
 ### Before Phase 2
 
-- [ ] Check disk headroom, owner agreement, local context and Engine health.
-- [ ] Verify image pulls, hello-world, Linux build and five healthy services.
-- [ ] Probe all six HTTP endpoints through published ports and restart each app.
-- [ ] Confirm non-root identities, service DNS, TCP and private datastore ports.
-- [ ] Authenticate to PostgreSQL 17 and verify isolated data across recreation.
-- [ ] Verify Redis version, PING, write, read, positive TTL and expiration.
-- [ ] Stop only lab resources, preserve volumes and review outstanding failures.
+- [x] Check project authorization and hosted Engine health.
+- [x] Verify image pulls, hello-world, Linux build and five healthy services.
+- [x] Probe all six HTTP endpoints through published ports and restart each app.
+- [x] Confirm non-root identities, service DNS, TCP and private datastore ports.
+- [x] Authenticate to PostgreSQL 17 and verify isolated data across recreation.
+- [x] Verify Redis version, PING, write, read, positive TTL and expiration.
+- [x] Clean only the disposable CI project, preserving unrelated volumes.
 - [ ] Obtain separate approval before implementing any schema.
 
 References: [Mac installation](https://docs.docker.com/desktop/setup/install/mac-install/),
@@ -554,7 +553,7 @@ A registry outage would fail the pull even with a responding daemon. A daemon
 failure would prevent the server version check. A nonzero process exit stops
 the script before the success summary. A greeting alone cannot prove removal.
 No application image, database, integration network or volume was tested.
-Phase 1.2C needs separate authorization.
+Phase 1.2C was subsequently authorized separately.
 
 ### Five interview questions
 
@@ -594,3 +593,147 @@ Answers: 1. Index. 2. Push. 3. Docker server version and Engine OS.
 3. Read the capability workflow. Identify the three independent assertions
    for process exit, greeting and container removal. Predict which fails if
    --rm is omitted. Do not edit or redispatch the workflow.
+
+## Phase 1.2C · Reading the integration experiment
+
+Follow [the manual workflow](../../.github/workflows/docker-integration.yml)
+and [the Python verifier](../../scripts/verify_infrastructure.py). This lab
+extends the instruction tables above. Read the run evidence below alongside
+the function names. No local Engine or datastore installation is needed.
+
+### Why these Compose settings matter
+
+| Lines | Consequence of removal or substitution |
+| --- | --- |
+| 1–2, 14–26 | The shared anchor keeps three services consistent. Without its merge each service needs a build definition or image and its own settings. An explicit shared image tag is an alternative when releasing one immutable image. Without command overrides every service inherits the gateway CMD. The exact identity checks catch this error. |
+| 3–7 | Defaults allow repeatable CI startup. Omitting environment and level passes control to application defaults. Omit the container bind address and loopback inside the container can still pass health while peers fail. Omit PORT and the reader and writer choose different internal ports, breaking these probes and mappings. |
+| 8–12 | Without the readiness check a running process might still be initializing. A timeout bounds each request and retries tolerate slow starts. An overly tight interval wastes CPU, especially when spawning Python for every check. A start period could accommodate future slow initialization. |
+| 18, 22, 26 | Without publication, runner HTTP clients need a network peer to reach the apps. Removing just the loopback prefix broadens exposure. Host overrides permit isolated parallel work, while this experiment deliberately checks the defaults. |
+| 27–34 | Pinning the PostgreSQL major preserves data directory assumptions. The user and database names avoid implicit defaults. Removing the required-password guard defers mistakes to startup. A production service should use a restricted role and secret injection. |
+| 35–41, 51–52 | Without a stable named mount, recreating under a new volume can silently yield an empty cluster. A bind mount couples permissions to host paths. Removing the top-level declaration leaves an unresolved volume. Using a single dollar in the shell probe risks premature host substitution. SQL assertions complement the timed readiness check. |
+| 42–49 | Pin Redis for consistent expiration behavior. Removing the empty save schedule or enabling append-only logging changes the loss experiment. Without the memory ceiling, heap growth competes with peers. With noeviction, writes may fail under pressure. Without the exact PONG test an error string might be mistaken for readiness. Short timeouts and bounded retries prevent indefinite waits. |
+
+### Reading the script as an engineer
+
+The runner controls Docker from outside the containers. No application gets
+the Docker socket. The script creates a fresh password in process memory.
+A unique project name scopes its resources. The manual workflow limits job
+time and preserves a separate cleanup step for failures. Treat the process
+environment as sensitive even for temporary credentials. Never publish full
+inspect output. A runner administrator could inspect environment variables.
+
+The script uses Python dictionaries to map app names to host ports, sets for
+membership and image identity, and monotonic time for elapsed measurements.
+Each docker invocation runs as an argument vector with a deadline. Assertions
+stop a failed experiment, so optimized Python is rejected. No sleeps replace
+checks. Reader and writer readiness still say nothing about SQL access.
+
+For networking, getaddrinfo proves DNS. A socket handshake proves only a
+listener. A gateway-side Python probe requests peer HTTP JSON. It does not
+exercise gateway forwarding. SQL and Redis commands execute in the respective
+data containers. These protocol tests do not prove application driver setup.
+
+For persistence, a real table is deliberate. A SQL TEMP table would disappear
+when its session closes even without a restart. A committed random marker,
+different container ID, same mount name and second authenticated read together
+test persistence. A wrong-password attempt must yield an authentication
+error. A connection timeout would not establish that credentials were checked.
+
+Redis TTL counts down until a key ceases to be visible. The test polls EXISTS
+and expects PTTL -2. Eviction under memory pressure can discard data earlier.
+Persistence determines whether restarting can recover data from disk. Future
+application expiration must reject expired destinations even if Redis retains
+an entry. These are four independent mechanisms. The recreation experiment
+uses a separate non-expiring value to distinguish data loss from elapsed TTL.
+
+### Lifecycle commands and their limits
+
+| Command | What survives |
+| --- | --- |
+| docker compose stop | Stops processes, retaining containers, writable layers and volumes. |
+| docker compose start | Starts those existing containers, without picking up new image or environment definitions. |
+| docker compose restart --no-deps gateway | Restarts only the gateway process in its existing container. Compare IDs and StartedAt timestamps. |
+| docker compose up -d --force-recreate --no-deps postgres | Replaces that container and its writable layer. Its named volume is attached again. |
+| docker compose down | Removes project containers and the default network. Named data remains. |
+| docker compose down -v | Also removes declared named and attached anonymous volumes. Destructive, only for isolated scratch resources here. |
+| docker image rm IMAGE | Removes a tag or eligible image, independent of database volume contents. Shared layers may remain. |
+| docker volume rm VOLUME | Deletes an unused volume and its stored data. Never use on a real database as a troubleshooting shortcut. |
+
+The restart probe uses a background thread for the blocking restart while
+the main thread samples peer HTTP. Container identity and start timestamps
+catch an unexpected peer restart between samples. Brief unsampled disruptions
+remain possible. A health transition can lag actual HTTP readiness by one
+probe interval. Neither a single snapshot of CPU and memory nor sampled
+availability is a production benchmark.
+
+### Review exercises and answer key
+
+Use the fifteen core interview questions plus the five publication questions
+above for twenty interviews. The ten numbered remote exercises and five
+debugging scenarios remain illustrative unless explicitly observed below.
+
+16. Why assert a different PostgreSQL container ID?
+17. Which negative test demonstrates authentication?
+18. Why use a non-expiring key before Redis recreation?
+19. Why compare peer start times as well as IDs?
+20. What can survive a normal Compose down?
+
+**Answer key, 16–20**
+
+16. It rules out reading from the same still-running database container.
+17. An incorrect password over TCP must produce a password rejection.
+18. Expiry would otherwise be another explanation for a missing key.
+19. A restarted peer keeps its ID but receives a new start time.
+20. Named volumes and built images can survive removal of project containers.
+
+### Observed evidence · 22 December 2026
+
+The [first run](https://github.com/RituVerma0520/url-shortener/actions/runs/51030206343)
+on 14b9c69 failed at the negative PostgreSQL login check after successful
+build, startup, HTTP and networking. The test used the database container's
+own loopback. A successful query over a potentially trusted local interface
+cannot prove the password was checked. The original combined assertion
+did not distinguish unexpected acceptance from a different error. We did
+not retain the first cluster's authentication rules. Cleanup passed.
+
+The [corrective revision](https://github.com/RituVerma0520/url-shortener/commit/4f593f709d7da5e177fbb01f65156c7c258f88ef)
+sets --auth-host=scram-sha-256 on first initialization, uses the postgres
+DNS name for TCP and checks the active cluster for host trust rules. It
+separates a successful wrong-password login from an unrelated failure.
+Changing initialization arguments does not rewrite a preexisting volume.
+Never discard real data to apply this setting.
+
+The [second run](https://github.com/RituVerma0520/url-shortener/actions/runs/51030452497)
+tested that revision. A later documentation commit records these observations.
+Command excerpts omit working credentials, generated identifiers and wrapper
+arguments. The actual script is the reproducible procedure.
+
+| Experiment and command | Observed result |
+| --- | --- |
+| A · docker compose build --pull, then build gateway | Base and uv stages succeeded. Eight cached steps on repeat including lock sync, virtual environment and source copies. |
+| A · docker image inspect and Python probes | All three tags resolved to one image ID beginning 8c5d143c8bca. Linux amd64, 131,586,523 bytes (125.49 MiB), Python 3.13.18, /app and .venv. Module commands matched. No extra /app entries beyond .venv, shared and services. No pytest, Ruff or mypy modules. |
+| B · docker compose up -d --no-build --wait --wait-timeout 150 | 14.58 s including pulls. Five running, healthy, restart counts zero. |
+| C · HTTPConnection GET /health/live and /health/ready | 8000 gateway, 8001 read and 8002 write each returned 200 with exact service/status JSON, no-store and no Location. |
+| D · network inspect, getaddrinfo, HTTP and socket probes | One project bridge. Every app resolved all five names. Gateway reached reader and writer readiness. Both reached PostgreSQL TCP, reader reached Redis TCP. Loopback host ports mapped to 8000. Neither store published a port. |
+| E · psql -h postgres, SELECT 1, wrong password and recreation | PostgreSQL 17.12 accepted valid credentials and rejected invalid ones. ID 62b6f1899271 → 64214284e5bb. Same named pgdata mount and committed value. Table dropped and absence confirmed. |
+| F · redis-cli PING, GET, SET EX 5 NX, PTTL, EXISTS and DEL | Redis 7.4.12 returned PONG, initial miss, exact value, 4824 ms remaining and automatic expiry. Explicit deletion passed. ID d85580c482a4 → 1ebb2f47163e. Non-expiring marker absent after recreation with snapshots and AOF off. |
+| G · inspect and /proc/1/status | PID 1 UID 10001 for all apps, 70 for PostgreSQL and 999 for Redis. No privileged mode or socket mounts. App mounts empty. |
+| H · docker compose restart --no-deps per application | Each retained its ID and changed its start time. Both probes recovered. Each restart had 24 successful peer sampling rounds. Other IDs and start times stayed unchanged. |
+| I · docker stats --no-stream | Sequential samples below. Verification took 89.64 s before teardown. |
+| J · docker compose down --volumes and project-label queries | Both runs left zero matching containers, networks or labeled volumes. Images stayed on disposable runners. |
+
+| Service | Recovery to healthy | CPU sample | Memory sample |
+| --- | ---: | ---: | ---: |
+| gateway | 11.00 s | 0.12% | 36.89 MiB |
+| read-service | 10.98 s | 0.12% | 36.62 MiB |
+| write-service | 10.98 s | 0.11% | 36.63 MiB |
+| postgres | Recreated | 2.37% | 23.53 MiB |
+| redis | Recreated | 2.29% | 3.758 MiB |
+
+The 15.61 GiB shown by stats is the visible memory ceiling. The services
+were sampled without load. The three application tags share image content,
+so tripling the image size overstates unique storage. Data container PID 1
+observations are after startup. Official entrypoints may need initial privileges
+to prepare directories before dropping them. Do not force an arbitrary UID.
+These checks do not certify sandbox isolation, production authentication,
+backup restoration, application fault tolerance or public service availability.

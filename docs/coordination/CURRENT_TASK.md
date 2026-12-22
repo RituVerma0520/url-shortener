@@ -1,14 +1,12 @@
-# Active task · Phase 1.2C
+# Next task · Phase 1.3
 
-**AUTHORIZED · VERIFICATION PENDING**
+**AWAITING EXPLICIT AUTHORIZATION · NOT STARTED**
 
-Objective — verify the complete application stack on a disposable standard Linux runner. Prerequisites are the [verified 1.2B backup and runner](IMPLEMENTATION_REPORT.md), [governance](../../AGENTS.md), review of local evidence edits and explicit scope for workflow changes, publication and execution.
+Objective — review foundation quality, remote evidence and practical understanding before database engineering. Prerequisites are owner approval, the [1.2C report](IMPLEMENTATION_REPORT.md), [Docker lab](../learning/phase-01-docker-deep-dive.md) and [governance](../../AGENTS.md).
 
-## Approved scope and acceptance
+Proposed deliverable — assess actual implementation and runner evidence, practical exercises, debugging and self-assessment. Identify remaining gaps and recommend readiness only when evidence supports it. Distinguish infrastructure from business readiness and check findings against the tested revision. Stop for owner review.
 
-Build application images, start all five services with bounded waits and verify six health contracts. Verify authenticated PostgreSQL and isolated persistence across recreation, Redis connectivity and expiry, internal DNS and ports, non-root identities and independent application restarts. Require sanitized diagnostics, isolated cleanup, a test report and evidence-based Docker learning material. Correlate checks to the exact revision. Report PASSED, FAILED, BLOCKED and NOT EXECUTED separately.
-
-No local infrastructure, production credentials, paid resources, deployment, application features or Phase 2. Owner authorized up to three reviewed publications (implementation, one necessary fix, final evidence) and three justified manual integration runs. Automatic Foundation runs permitted. Stop for review before 1.3.
+No phase transition, Git writes, remote runs, local infrastructure installation, application schema, deployment or Phase 2 implementation is authorized by this record.
 
 ## Working protocol for authorized phases
 

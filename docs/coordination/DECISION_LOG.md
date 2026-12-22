@@ -17,7 +17,7 @@ The [engineering rules](../../AGENTS.md) govern every row. References below name
 | D09 Deletion | Physically remove expired rows and associated idempotency data, invalidate Redis best effort to minimize retention | Permanent tombstones | 410 while retained, 404 after removal absent recreation. Review reuse risk before enabling reassignment. | Expiration and cleanup |
 | D10 Idempotency | Optional durable transactional key prevents duplicate retries | Unconditional POST retry | Different payload conflicts. Bound replay by expiry. Review transaction and replay details in 2 and 4. | Optional creation idempotency |
 | D11 Containers | Retain five-service Docker Compose for reproducible integration | Native infrastructure installs | Non-root apps and private data ports. Review measured build or isolation failures. | [ADR 001](../architecture/001-foundation.md), environment B |
-| D12 CI | Standard GitHub-hosted Linux only for disposable verification to avoid local infrastructure | Local Docker | Basic allocation and Docker execution verified in 1.2B. Full stack unverified. Reassess if blocked, without bypassing restrictions. | Remote CI safety |
+| D12 CI | Standard GitHub-hosted Linux only for disposable verification to avoid local infrastructure | Local Docker | Basic allocation and Docker execution verified in 1.2B. Five-container infrastructure verified at 4f593f7. Reassess if blocked, without bypassing restrictions. | Remote CI safety |
 | D13 Local tools | Existing Python, uv, virtual environment, editor and Git tools conserve storage | Duplicate environments | Local tests cannot prove container behavior. Review before any substantial install. | Environment A and storage protection |
 | D14 Budget | ₹0/month additional infrastructure to prevent costs | Paid compute or overages | Suspend on exhaustion. Recheck terms and quotas before provisioning. | Zero-cost deployment gates |
 | D15 Payment | Prohibit card registration and payment information to prevent automatic charges | Card-verified tiers | Reject any provider introducing payment verification. | Zero-cost deployment gates |
@@ -25,6 +25,7 @@ The [engineering rules](../../AGENTS.md) govern every row. References below name
 | D17 Scale | Billion mappings and 99.99% availability guide engineering | Free-tier production guarantees | Require reproducible evidence. Review benchmarks and availability separately. | Capacity and evidence |
 | D18 Redirects | Empty HTTP 302 with Location and no-store preserves expiration control | Cacheable 301 | Gateway must pass through. Changing strategy requires explicit approval. | Read service and gateway |
 | D23 Publication | Owner approved one reviewed initial public commit and push, automatic CI and one manual capability run to establish backup and runner evidence | Keep only local files | Initial publication and both runs completed. Further publication or reruns need approval. Stop on identity or privacy conflict. | Phase 1.2B authorization and Scope and authorization |
+| D24 CI database authentication | Require SCRAM on TCP at fresh initialization and verify wrong-password rejection through service DNS | Loopback-only success test | Existing data directories require separate review. Reassess when introducing restricted application roles. | [1.2C report](IMPLEMENTATION_REPORT.md) |
 
 ## Open decisions
 
