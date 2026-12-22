@@ -96,3 +96,54 @@ async def test_outage(config: DatabaseSettings, service: str) -> None:
             assert (await client.get("/health/ready")).status_code == 200
         engine.dispose.assert_awaited_once()
         assert app.state.db is None
+
+
+@pytest.mark.anyio
+async def test_request_isolation_and_sanitization(config: DatabaseSettings) -> None:
+    from contextlib import asynccontextmanager
+
+    from fastapi import Request
+    from sqlalchemy.exc import StatementError
+
+    from shared.database import StorageUnavailable, request_session
+
+    app = create_app(Settings(service="write"), config)
+    request = Request({"type": "http", "app": app})
+    session_context = asynccontextmanager(request_session)
+    async with app.router.lifespan_context(app):
+        assert app.state.db.engine.sync_engine.hide_parameters
+        assert app.state.db.retention == timedelta(hours=24)
+        with pytest.raises(StorageUnavailable) as exc:
+            async with (
+                session_context(request) as first,
+                session_context(request) as second,
+            ):
+                assert first is not second
+                await first.begin()
+                raise StatementError(
+                    "private", "SELECT :s", {"s": "sensitive"}, ValueError("hidden")
+                )
+        assert not first.in_transaction()
+        assert str(exc.value) == "Storage operation failed"
+        assert exc.value.__suppress_context__
+
+
+@pytest.mark.anyio
+async def test_probe_timeout(config: DatabaseSettings) -> None:
+    import asyncio
+
+    from shared.database import Database
+
+    with patch("shared.database.engine_for") as factory:
+        engine = factory.return_value
+        conn = engine.connect.return_value.__aenter__.return_value
+        conn.scalar = AsyncMock()
+
+        async def blocked(_: object) -> None:
+            await asyncio.Event().wait()
+
+        conn.scalar.side_effect = blocked
+        db = Database(config.model_copy(update={"probe_timeout": 0.05}))
+        async with asyncio.timeout(2):
+            assert not await db.available()
+        engine.connect.return_value.__aexit__.assert_awaited_once()

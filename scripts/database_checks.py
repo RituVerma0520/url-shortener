@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import SecretStr
 from sqlalchemy import text
-from sqlalchemy.exc import IntegrityError, ProgrammingError
+from sqlalchemy.exc import DataError, IntegrityError, ProgrammingError
 from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from shared.database import Database, DatabaseSettings
@@ -106,7 +106,11 @@ class StorageChecks(unittest.IsolatedAsyncioTestCase):
                 await s.execute(text("DELETE FROM url_mappings WHERE false"))
 
     async def test_constraints(self) -> None:
-        for bad in ("", "a!", "x" * 21, "é"):
+        with self.assertRaises(DataError) as error:
+            async with self.writer.sessions.begin() as s:
+                await persist(s, "x" * 21, URL)
+        self.assertEqual(getattr(error.exception.orig, "sqlstate", None), "22001")
+        for bad in ("", "a!", "é"):
             with self.assertRaises(IntegrityError):
                 async with self.writer.sessions.begin() as s:
                     await persist(s, bad, URL)
@@ -122,6 +126,15 @@ class StorageChecks(unittest.IsolatedAsyncioTestCase):
                         "INSERT INTO url_mappings "
                         "(short_code,original_url,created_at,expires_at) "
                         "VALUES ('equal','test',now(),now())"
+                    )
+                )
+        with self.assertRaises(IntegrityError):
+            async with self.admin.sessions.begin() as s:
+                await s.execute(
+                    text(
+                        "INSERT INTO url_mappings "
+                        "(short_code,original_url,expires_at) "
+                        "VALUES ('past_db','test',now()-interval '1 hour')"
                     )
                 )
         async with self.admin.sessions.begin() as s:
@@ -237,6 +250,27 @@ class StorageChecks(unittest.IsolatedAsyncioTestCase):
                 ),
                 1,
             )
+
+    async def test_permanent_reclaim(self) -> None:
+        old = Claim.for_request("reuse", self.writer.retention, URL)
+        new = Claim.for_request("reuse", self.writer.retention, URL + "new")
+        async with self.writer.sessions.begin() as s:
+            prior = await persist(s, "permanent", URL, claim=old)
+            self.assertIsNone(prior.expires_at)
+            self.assertEqual(prior.created_at.utcoffset(), timedelta(0))
+        async with self.admin.sessions.begin() as s:
+            await s.execute(
+                text(
+                    "UPDATE idempotency_records SET "
+                    "created_at=now()-interval '2 days', expires_at=now() "
+                    "WHERE short_code='permanent'"
+                )
+            )
+        async with self.writer.sessions.begin() as s:
+            result = await persist(s, "another", URL + "new", claim=new)
+            self.assertEqual(result.short_code, "another")
+        async with self.reader.sessions.begin() as s:
+            self.assertEqual((await s.get_one(Mapping, "permanent")).original_url, URL)
 
     async def test_conflicting_retry(self) -> None:
         async def compete(i: int) -> str:
