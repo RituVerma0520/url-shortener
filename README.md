@@ -1,8 +1,10 @@
-# URL shortener · Phase 1
+# URL shortener · Phase 2
 
 An anonymous URL shortener in development. **Only health endpoints are implemented.**
 The gateway, reader and writer run independently. Compose also defines
-PostgreSQL 17 and Redis 7.4. No application connects to either yet.
+PostgreSQL 17 and Redis 7.4. Read and write services use independent PostgreSQL pools.
+Redis remains isolated. See the [database lab](docs/learning/phase-02-postgresql.md)
+and [verification report](docs/coordination/IMPLEMENTATION_REPORT.md).
 Creation, redirects, forwarding, cleanup, UI and deployment are future work.
 
 ## Environments and evidence
@@ -16,7 +18,7 @@ Creation, redirects, forwarding, cleanup, UI and deployment are future work.
   for actual outcomes. [Manual integration on 4f593f7](https://github.com/RituVerma0520/url-shortener/actions/runs/51030452497)
   passed five-service startup, six probes, networking, PostgreSQL persistence,
   Redis expiry, independent restarts and cleanup. See the [verifier](scripts/verify_infrastructure.py).
-  The subsequent evidence commit updates documentation only.
+  The Phase 2 verifier also runs migrations and storage tests.
 - **Public deployment** — none. Future HTTPS hosting must run independently
   of CI and developer machines within the zero-cost policy.
 
@@ -32,19 +34,18 @@ export UV_PYTHON_INSTALL_DIR="$PWD/.tools/python" UV_CACHE_DIR="$PWD/.tools/cach
 
 On another checkout with uv available, set those directories if local storage
 is desired. Use the existing interpreter when available. In an approved fresh environment,
-run setup once, then each service command in its own shell.
-Any single service is sufficient for its probes.
+run setup once. The gateway works independently. Read and write processes
+require DB_HOST, DB_NAME, DB_USER and DB_PASSWORD in their environment.
+Use the remote runner for database tests. Local tests need no running stores.
 
 ```sh
 uv python install 3.13 --no-bin
 uv sync --locked
 uv run --locked python -m services.gateway
-uv run --locked python -m services.read
-uv run --locked python -m services.write
 ```
 
 Defaults are gateway 8000, read 8001 and write 8002 on 127.0.0.1.
-For example, use `PORT=9010 APP_ENV=test uv run python -m services.read`.
+For example, use `PORT=9010 APP_ENV=test uv run python -m services.gateway`.
 PORT must be 1–65535. APP_ENV accepts local (default), test or production.
 LOG_LEVEL accepts DEBUG, INFO (default), WARNING or ERROR. BIND_HOST defaults
 to loopback. Leave it there outside containers. Identity comes from the module.
@@ -56,7 +57,8 @@ curl -i http://127.0.0.1:8000/health/ready
 ```
 
 Expect 200, Cache-Control: no-store and e.g. `{"service":"gateway","status":"ready"}`.
-Live reports responsiveness. Ready reports completed application startup only.
+Live reports responsiveness. Gateway readiness checks startup. Read and write readiness additionally
+require a bounded database probe. An outage returns 503 on those readiness probes.
 An uninitialized app returns 503 with not_ready when queried in-process.
 Stop each server with Ctrl+C.
 
@@ -69,6 +71,8 @@ project and a temporary password in the same job. No local installation.
 ```sh
 export COMPOSE_PROJECT_NAME="lab-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 export POSTGRES_PASSWORD="$(openssl rand -hex 24)"
+export READ_PASSWORD="$(openssl rand -hex 24)"
+export WRITE_PASSWORD="$(openssl rand -hex 24)"
 docker compose config --quiet
 docker compose build
 docker compose up -d --wait --wait-timeout 120
@@ -86,7 +90,7 @@ docker compose down
 
 Expect five healthy containers, accepting connections, PONG and six health
 responses. The automated runner verified these contracts. These example commands illustrate a subset.
-For just one container use e.g. `docker compose up -d --wait read-service`.
+For just one container use e.g. `docker compose up -d --wait gateway`.
 Use down only for this project you started. Keep the pgdata volume. Never add
 -v when preserving data. Redis contents are disposable.
 
@@ -127,5 +131,5 @@ For a lock mismatch check Python and uv versions and review manifest changes.
   [pending regressions](docs/testing/redirect-regression-spec.md) and
   [engineering rules](AGENTS.md).
 
-The Phase 1.3 learning review remains separately gated. Phase 2 requires separate authorization for PostgreSQL schema, constraints,
-sequence, indexes, idempotency storage and Alembic migrations.
+Phase 1.3 was accepted. The [six Phase 2 decisions](docs/coordination/DECISION_LOG.md)
+govern storage and retries. Phase 3 requires separate authorization.

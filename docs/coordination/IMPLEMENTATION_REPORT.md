@@ -1,3 +1,28 @@
+# Phase 2 · PostgreSQL engineering · 22 December 2026
+
+Phase 1.3 accepted. The owner authorized implementation, verification, commits and publication. Base 4aa0445 on clean main. The [lab](../learning/phase-02-postgresql.md) covers schema, transactions, configuration, diagnostics and exercises. The six owner decisions are [D25–30](DECISION_LOG.md).
+
+## Changes
+
+- Added shared/database.py, models.py, storage.py and fingerprint.py for independent async pools, typed storage and global retry claims. Adapted shared/foundation.py for application lifespan and bounded database readiness. The gateway owns no database.
+- Added alembic.ini, migrations/env.py, migrations/script.py.mako and migrations/versions/0001_storage.py. Added scripts/init_roles.sh, grants.sql and database_checks.py. Updated compose.yaml, .env.example, scripts/verify_infrastructure.py and the manual Docker integration workflow. No change to the multi-stage Dockerfile.
+- Added tests/test_database.py and tests/test_fingerprint.py. Updated pyproject.toml and uv.lock for SQLAlchemy 2.1.10, asyncpg 0.32.0 and Alembic 1.20.1. Updated README and all five coordination files. Added the Phase 2 lesson. No tracked deletions.
+
+## Verification
+
+- **PASSED locally** — uv lock check, locked inexact offline sync preserving local packages, uv pip check, Ruff formatting and lint, strict mypy (20 files), 30 pytest cases, Alembic head 0001, Compose config and diff checks. Direct PyPI file downloads failed. Used official metadata and verified six mirror wheels against PyPI SHA-256 before installation. No mirror configuration in the project lock.
+- [1c009c4](https://github.com/RituVerma0520/url-shortener/commit/1c009c48dfdaedabcf12010979615df5507da8b2) — [Foundation PASSED](https://github.com/RituVerma0520/url-shortener/actions/runs/51105820531). [Docker FAILED](https://github.com/RituVerma0520/url-shortener/actions/runs/51105818069) after successful migrations. PostgreSQL rejected the excessive length with DataError. The original test expected IntegrityError. Project cleanup passed.
+- [637093c](https://github.com/RituVerma0520/url-shortener/commit/637093cc015f037c3cd89f0c9744e76ed58a82dc) — corrected the test to require SQLSTATE 22001 and added rollback, reclamation, timeout and error checks. [Foundation PASSED](https://github.com/RituVerma0520/url-shortener/actions/runs/51106242997) including locked Linux installation and 30 tests.
+
+- [Docker PASSED on 637093c](https://github.com/RituVerma0520/url-shortener/actions/runs/51106241688) in 2m06s. PostgreSQL 17.12 accepted TCP credentials, rejected a bad password and retained committed data. Fresh upgrade, metadata comparison, isolated downgrade, reinstallation, repeated upgrade and second comparison passed. All 11 database cases completed, including 12 competing writers per race, 24 concurrent allocations, digest and expiry constraints, catalog checks, a bounded EXPLAIN, independent reads, role restrictions, rollback gaps, pool exhaustion and reuse. Sequence advancement survived database recreation and service restarts.
+- **PASSED infrastructure** — isolated networking, non-root processes, live probes during PostgreSQL outage, read/write readiness failure and recovery, gateway independence and Redis 7.4.12 TTL and recreation loss. Gateway, read and write HTTP success first observed at 2.20, 2.21 and 2.21 seconds from restart command timing. Docker health confirmed at 11.03, 11.01 and 11.00 seconds. Samples include scheduling and polling. Cleanup confirmed no project containers, networks or labeled volumes remained.
+
+## Review limits
+
+Only standard hosted Linux and disposable synthetic data. No payment, deployment, provisioned cloud service or local server installation. Billing was not independently audited. No capacity, durability under disaster or availability guarantee. Production cleanup, alias reuse review, endpoint validation and Redis remain deferred. Readiness tests connectivity. Deployment must separately check schema revision and grants. Phase 1 and Phase 2 learning assessments remain pending.
+
+---
+
 # Phase 1.2C · PASSED · 22 December 2026
 
 Objective — demonstrate the real five-service Docker foundation on a disposable standard Ubuntu 24.04 runner. This evidence synchronization changes documentation only. The integration-tested revision is **4f593f7**.

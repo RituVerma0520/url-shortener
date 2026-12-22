@@ -27,11 +27,20 @@ The [engineering rules](../../AGENTS.md) govern every row. References below name
 | D23 Publication | Owner approved one reviewed initial public commit and push, automatic CI and one manual capability run to establish backup and runner evidence | Keep only local files | Initial publication and both runs completed. Further publication or reruns need approval. Stop on identity or privacy conflict. | Phase 1.2B authorization and Scope and authorization |
 | D24 CI database authentication | Require SCRAM on TCP at fresh initialization and verify wrong-password rejection through service DNS | Loopback-only success test | Existing data directories require separate review. Reassess when introducing restricted application roles. | [1.2C report](IMPLEMENTATION_REPORT.md) |
 
+## Phase 2 · owner approved 22 December 2026
+
+These decisions supersede the earlier D20 and D22 proposals and clarify D09–10. See the [database lab](../learning/phase-02-postgresql.md) for implementation and tests.
+
+1. **D25 · Reassignment deferred (D).** No automatic recycling, tombstones or permanent reservation table. Never reset generated numbers. Review old-link impersonation, generated collisions and cache races before physical cleanup. Synthetic cascade tests confer no reuse permission.
+2. **D26 · Anonymous global keys (B).** Each future independent operation may use a fresh unpredictable key such as UUIDv4. Reuse only for its retries. Treat as bearer information. Store a unique 32-byte SHA-256 digest only. No IP or account scoping. Unkeyed creations remain independent even for identical destinations.
+3. **D27 · Payload equivalence (B).** Hash deterministic JSON of validated longurl, custom_alias and UTC expiry. Ignore input field order, JSON layout, omitted versus null optionals and equivalent offsets. Preserve URL spelling, query order, percent encoding, fragment and alias case.
+4. **D28 · Retention.** Default 86,400 configurable seconds from database creation, capped at mapping expiry. A permanent mapping outlives its key.
+5. **D29 · Expired key (C).** Active matches return the existing mapping. Active mismatches conflict (future 409). After expiry revalidate as new under a transaction lock. A past expiry fails (future 422). Never extend a link. Mapping deletion cascades to its claims. New operations still obey the separate code policy.
+6. **D30 · Schedule configurable (C).** Enforce expiry immediately. Phase 7 will consider bounded physical deletion. Select timing after assessing future free compute and suspension limits. No fixed five-minute requirement or production scheduler.
+
 ## Open decisions
 
 | ID and status | Question and reason | Options and consequence | Review point and authority |
 | --- | --- | --- | --- |
 | D19 Unresolved | May deleted codes be reassigned? Old links could change targets. | Permit with race protections or revisit reservation policy. Neither approved. | Before reuse, owner decision under Expiration and cleanup |
-| D20 Proposed | Five-minute cleanup may keep managed compute awake. | Retain proposal or request schedule change. Expiry stays immediate. | Before deployment, explicit architectural approval for changes |
 | D21 Unresolved | Which hosting meets payment, policy, security and uptime constraints? | Evaluate independent services first. Consolidation needs separate review and approval. Defer launch if unsuitable. | Phases 10–11, zero-cost deployment gates |
-| D22 Proposed | How long and under what key scope may anonymous clients replay? | Evaluate 24 hours or another approved bound, never beyond mapping expiry. Review disclosure and concurrency risks. | Phases 2 and 4, optional creation idempotency |
