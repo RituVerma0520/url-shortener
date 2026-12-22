@@ -1,0 +1,19 @@
+[project]
+name = "url-shortener"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["fastapi", "uvicorn", "pydantic>=2,<3", "pydantic-settings>=2,<3"]
+
+[dependency-groups]
+dev = ["httpx", "pytest", "anyio", "ruff", "mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.mypy]
+strict = true
+exclude = ['^\.tools/', '^\.venv/']

@@ -1,0 +1,12 @@
+**
+!pyproject.toml
+!uv.lock
+!services/
+!services/**/*.py
+!shared/
+!shared/**/*.py
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.key

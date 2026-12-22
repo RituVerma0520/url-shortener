@@ -1,0 +1,38 @@
+name: Docker capability
+on: workflow_dispatch
+permissions: {}
+
+jobs:
+  capability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Verify hosted Linux and Docker runtime
+        shell: bash
+        env:
+          HOST_TYPE: ${{ runner.environment }}
+        run: |
+          set -euo pipefail
+          report() { printf '%s\n' "- $*" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          trap 'report "FAILED at script line $LINENO"' ERR
+          test "$HOST_TYPE" = github-hosted
+          test "$(uname -s)" = Linux
+          report "Hosted runner: $(uname -srm)"
+          versions=$(docker version --format 'client {{.Client.Version}}, server {{.Server.Version}}')
+          report "Docker: $versions"
+          engine=$(docker info --format '{{.OSType}}')
+          test "$engine" = linux
+          report "Engine: $engine"
+          compose=$(docker compose version --short)
+          report "Compose: $compose"
+          image=docker.io/library/hello-world:latest
+          docker pull "$image"
+          digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")
+          report "Pulled: $digest"
+          name="hello-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          output=$(docker run --rm --pull=never --network none --name "$name" "$digest")
+          grep -Fq 'Hello from Docker!' <<< "$output"
+          report "Hello from Docker! Exit code 0"
+          remaining=$(docker ps -a --filter "name=^/${name}$" --format '{{.Names}}')
+          test -z "$remaining"
+          report "Disposable container removed"

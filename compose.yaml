@@ -1,0 +1,50 @@
+x-app: &app
+  build: .
+  environment:
+    APP_ENV: ${APP_ENV:-local}
+    LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    BIND_HOST: 0.0.0.0
+    PORT: "8000"
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=2).close()"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+
+services:
+  gateway:
+    <<: *app
+    command: ["python", "-m", "services.gateway"]
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
+  read-service:
+    <<: *app
+    command: ["python", "-m", "services.read"]
+    ports: ["127.0.0.1:${READ_PORT:-8001}:8000"]
+  write-service:
+    <<: *app
+    command: ["python", "-m", "services.write"]
+    ports: ["127.0.0.1:${WRITE_PORT:-8002}:8000"]
+  postgres:
+    image: postgres:17.12-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-shortener}
+      POSTGRES_DB: ${POSTGRES_DB:-shortener}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "${REDIS_MAXMEMORY_MB:-128}mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
