@@ -480,3 +480,117 @@ References: [Mac installation](https://docs.docker.com/desktop/setup/install/mac
 [Docker architecture](https://docs.docker.com/get-started/docker-overview/),
 [Compose networking](https://docs.docker.com/compose/how-tos/networking/),
 [volumes](https://docs.docker.com/engine/storage/volumes/).
+
+## Phase 1.2B · Remote evidence, 22 December 2026
+
+### From working tree to verified backup
+
+The working tree holds files on disk. The index (staging area) records exactly
+what the next snapshot will contain. We selected 31 reviewed paths with
+git add -- followed by the explicit list and compared every staged blob to
+its working file. A later edit stays local unless staged and committed again.
+An initial commit has no parent. It names a root tree, message, author and
+committer. Author identifies who wrote the change, committer who recorded it.
+Both fields travel with a public push. We verified a GitHub-linked noreply
+address, configured only this repository's email, used the public username
+for this commit and checked both identities before publication. Recheck
+future identities because the name override applied only to this commit.
+
+Pushing main created a remote branch pointing at the commit. A local
+origin/main is a cached reference, so we independently queried GitHub for
+main and its recursive tree. Matching paths, modes and blob IDs confirmed
+all 31 reviewed files. Untracked files, ignored dependencies and later
+working-tree edits are outside that backup.
+
+Read-only examples and observed results at publication:
+
+```sh
+git rev-parse HEAD
+# 14802fa189e61312ee933d27c8b5a1c38be7804f
+git rev-parse 'HEAD^{tree}'
+# 2093dd4cc84baec1b1d9d6cd086c53b1c3934e8f
+git ls-tree -r --name-only HEAD | wc -l
+# 31
+gh api repos/RituVerma0520/url-shortener/commits/main --jq .sha
+# 14802fa189e61312ee933d27c8b5a1c38be7804f
+```
+
+### What actually ran
+
+A workflow is a YAML event handler. A trigger starts a run. Each job receives
+a runner and runs ordered steps. The push triggered [Foundation](https://github.com/RituVerma0520/url-shortener/actions/runs/50971993185)
+on ubuntu-latest. Locked sync, formatting, lint, strict typing, 11 tests
+(0.66 s) and Compose validation passed. The manual workflow_dispatch triggered
+[Docker capability](https://github.com/RituVerma0520/url-shortener/actions/runs/50972010392)
+once on ubuntu-24.04. Both ran the commit above. Independent jobs can finish
+in either order. The Docker job finished first.
+
+The capability job checks runner.environment, Linux and the Docker daemon.
+It needs no checkout or repository permissions. Bash stops on failure.
+Command substitution captures output and propagates a failed exit status.
+The job appends selected evidence to the GitHub summary. These observations
+come from the combined workflow checks, not a local Docker installation.
+
+| Command or assertion | Observed |
+| --- | --- |
+| uname -srm | Linux 7.0.0-1020-azure x86_64 |
+| docker version | Client 28.0.4, server 28.0.4 |
+| docker info with OSType selected | linux |
+| docker compose version --short | 2.38.2 |
+| docker pull docker.io/library/hello-world:latest | hello-world@sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1 |
+| docker run --rm --pull=never --network none with the retrieved digest | Hello from Docker! Exit code 0 |
+| docker ps -a filtered by unique container name | No matching container |
+
+The CLI requests operations from the Engine. Compose is a client that can
+describe a multi-container project. The daemon contacted the registry during
+pull. The run then used the resolved digest without a second pull. The Engine
+prepared a writable layer and isolated process through containerd and the
+runtime. The process printed its greeting without external networking.
+Automatic removal discarded the container after exit. The image remained
+available until the ephemeral runner was discarded. A unique name and an
+exact-name filter prevented confusion with other containers.
+
+A registry outage would fail the pull even with a responding daemon. A daemon
+failure would prevent the server version check. A nonzero process exit stops
+the script before the success summary. A greeting alone cannot prove removal.
+No application image, database, integration network or volume was tested.
+Phase 1.2C needs separate authorization.
+
+### Five interview questions
+
+1. **Why compare remote trees as well as branch names?** A branch is movable.
+   A commit identifies a snapshot and metadata. Comparing the server's full
+   tree also checks that every reviewed path, mode and file content arrived.
+2. **Why verify two Git identities?** Author and committer can differ because
+   of overrides or rebasing. Authentication determines push access separately.
+   A successful login cannot guarantee email privacy in commit metadata.
+3. **Why separate manual Docker proof from push CI?** The minimal job isolates
+   runner, registry and runtime faults from Python installation. Checkout is
+   unnecessary for a public sample image, reducing permissions and work.
+4. **How can Compose succeed while Docker is broken?** Compose can parse YAML
+   and report a version without a daemon. Server version and docker info
+   require communication, while a real run tests process creation and exit.
+5. **Why inspect the digest after pulling a tag?** Tags can move. The digest
+   records the exact pulled content for this run. Reusing it with --pull=never
+   avoids silently fetching a different image during the execution step.
+
+### Self-assessment
+
+1. Which Git area selects the next snapshot?
+2. What triggered Foundation?
+3. Which output proves server contact?
+4. Did --rm delete the image?
+5. Did this run verify PostgreSQL persistence?
+
+Answers: 1. Index. 2. Push. 3. Docker server version and Engine OS.
+4. No, it removed the container. 5. No, that belongs to 1.2C.
+
+### Three read-only exercises
+
+1. Compare git diff --stat and git diff --cached --stat. Explain which
+   documentation edits are outside the published tree.
+2. Inspect the two run links above and match each event, revision and job
+   label. Explain how a queued run differs from an allocated runner.
+3. Read the capability workflow. Identify the three independent assertions
+   for process exit, greeting and container removal. Predict which fails if
+   --rm is omitted. Do not edit or redispatch the workflow.

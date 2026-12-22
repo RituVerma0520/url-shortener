@@ -6,8 +6,7 @@ Review only material changes. Move resolved evidence into the [report](IMPLEMENT
 
 | ID · category | Severity · phase | Issue and evidence | Options and recommendation | Owner intervention | Status |
 | --- | --- | --- | --- | --- | --- |
-| B03 Runner eligibility | High · 1.2B | Prior Actions settings were enabled without a run. Account allocation remains unknown. | Use a minimal authorized standard Linux job. If blocked, report evidence and seek review. | Initial run authorized | Awaiting result |
-| B04 Infrastructure | High · 1.2B–C | Static Compose validation and native probes cannot prove Docker execution. | Prove Engine, Compose and hello-world first, then complete the separate five-service checks. | Yes for each gate | Depends on B03 |
+| B04 Infrastructure | High · 1.2C | Runner and hello-world passed. Application builds and the five-service stack remain untested. | Execute bounded isolated verification. | Only beyond approved scope | Authorized, pending evidence |
 
 ## Future architectural decisions
 
