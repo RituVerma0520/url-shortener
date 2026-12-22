@@ -12,6 +12,8 @@ from fastapi import FastAPI, Response
 from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from shared.database import DatabaseSettings, database_lifespan
+
 Service = Literal["gateway", "read", "write"]
 
 
@@ -44,18 +46,29 @@ class EventFormatter(logging.Formatter):
         )
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, database: DatabaseSettings | None = None) -> FastAPI:
+    if settings.service == "gateway" and database is not None:
+        raise ValueError("Gateway cannot own a database")
+    if (
+        settings.service != "gateway"
+        and settings.app_env == "production"
+        and database is None
+    ):
+        raise ValueError("Database configuration required")
     logger = logging.getLogger("foundation")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.ready = True
-        logger.info("started")
-        try:
-            yield
-        finally:
-            app.state.ready = False
-            logger.info("stopped")
+        async with database_lifespan(database) as db:
+            app.state.db = db
+            app.state.ready = True
+            logger.info("started")
+            try:
+                yield
+            finally:
+                app.state.ready = False
+                app.state.db = None
+                logger.info("stopped")
 
     app = FastAPI(
         title=settings.service,
@@ -74,7 +87,9 @@ def create_app(settings: Settings) -> FastAPI:
     @app.get("/health/ready")
     async def ready(response: Response) -> dict[str, str]:
         response.headers["Cache-Control"] = "no-store"
-        if not app.state.ready:
+        if not app.state.ready or (
+            app.state.db is not None and not await app.state.db.available()
+        ):
             response.status_code = 503
             return {"service": settings.service, "status": "not_ready"}
         return {"service": settings.service, "status": "ready"}
@@ -85,6 +100,7 @@ def create_app(settings: Settings) -> FastAPI:
 def serve(service: Service, default_port: int) -> None:
     try:
         settings = Settings(service=service)
+        database = None if service == "gateway" else DatabaseSettings()
     except ValidationError as exc:
         fields = ", ".join(str(e["loc"][0]) for e in exc.errors())
         raise SystemExit(f"Invalid configuration: {fields}") from None
@@ -92,7 +108,7 @@ def serve(service: Service, default_port: int) -> None:
     handler.setFormatter(EventFormatter(settings))
     logging.basicConfig(level=settings.log_level, handlers=[handler], force=True)
     uvicorn.run(
-        create_app(settings),
+        create_app(settings, database),
         host=settings.bind_host,
         port=settings.port or default_port,
         log_config=None,

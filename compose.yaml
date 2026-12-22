@@ -1,6 +1,6 @@
 x-app: &app
   build: .
-  environment:
+  environment: &runtime
     APP_ENV: ${APP_ENV:-local}
     LOG_LEVEL: ${LOG_LEVEL:-INFO}
     BIND_HOST: 0.0.0.0
@@ -18,21 +18,50 @@ services:
     ports: ["127.0.0.1:${GATEWAY_PORT:-8000}:8000"]
   read-service:
     <<: *app
+    environment:
+      <<: *runtime
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:-shortener}
+      DB_USER: url_reader
+      DB_PASSWORD: ${READ_PASSWORD:?Missing service password}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-4}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-2}
+      DB_PRE_PING: ${DB_PRE_PING:-true}
+      DB_PROBE_TIMEOUT: ${DB_PROBE_TIMEOUT:-1}
+      DB_RETENTION_SECONDS: ${DB_RETENTION_SECONDS:-86400}
+      DB_TIMEOUT: ${DB_TIMEOUT:-3}
     command: ["python", "-m", "services.read"]
     ports: ["127.0.0.1:${READ_PORT:-8001}:8000"]
   write-service:
     <<: *app
+    environment:
+      <<: *runtime
+      DB_HOST: postgres
+      DB_NAME: ${POSTGRES_DB:-shortener}
+      DB_USER: url_writer
+      DB_PASSWORD: ${WRITE_PASSWORD:?Missing service password}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-4}
+      DB_MAX_OVERFLOW: ${DB_MAX_OVERFLOW:-0}
+      DB_POOL_TIMEOUT: ${DB_POOL_TIMEOUT:-2}
+      DB_PRE_PING: ${DB_PRE_PING:-true}
+      DB_PROBE_TIMEOUT: ${DB_PROBE_TIMEOUT:-1}
+      DB_RETENTION_SECONDS: ${DB_RETENTION_SECONDS:-86400}
+      DB_TIMEOUT: ${DB_TIMEOUT:-3}
     command: ["python", "-m", "services.write"]
     ports: ["127.0.0.1:${WRITE_PORT:-8002}:8000"]
   postgres:
     image: postgres:17.12-alpine
     environment:
       # Apply password authentication to TCP, including loopback, at first init.
+      READ_PASSWORD: ${READ_PASSWORD:?Missing reader password}
+      WRITE_PASSWORD: ${WRITE_PASSWORD:?Missing writer password}
       POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
       POSTGRES_USER: ${POSTGRES_USER:-shortener}
       POSTGRES_DB: ${POSTGRES_DB:-shortener}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}
     volumes:
+      - ./scripts/init_roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
       - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']

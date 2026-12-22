@@ -1,5 +1,6 @@
 name: Docker integration
 on: workflow_dispatch
+concurrency: phase2-disposable-verification
 permissions:
   contents: read
 
