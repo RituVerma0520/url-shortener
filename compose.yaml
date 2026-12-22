@@ -27,6 +27,8 @@ services:
   postgres:
     image: postgres:17.12-alpine
     environment:
+      # Apply password authentication to TCP, including loopback, at first init.
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
       POSTGRES_USER: ${POSTGRES_USER:-shortener}
       POSTGRES_DB: ${POSTGRES_DB:-shortener}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password in .env}

@@ -28,7 +28,10 @@ def run(*args: str, timeout: int = 45, rejected: bool = False) -> str:
         ["docker", *args], capture_output=True, text=True, timeout=timeout
     )
     if rejected:
-        assert result.returncode and "password authentication failed" in result.stderr
+        assert result.returncode, "Invalid credentials unexpectedly accepted"
+        assert "password authentication failed" in result.stderr, (
+            "Negative test failed for a non-authentication reason"
+        )
     elif result.returncode:
         # Selected diagnostics only. No inspect dumps, command arguments or secrets.
         lines = (result.stdout + result.stderr).splitlines()
@@ -231,7 +234,7 @@ def sql(query: str, invalid: bool = False) -> str:
         "sh",
         "-ec",
         f'export PGPASSWORD="{password}"\n'
-        'exec psql -XAtqw -h 127.0.0.1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
+        'exec psql -XAtqw -h postgres -U "$POSTGRES_USER" -d "$POSTGRES_DB" '
         '-v ON_ERROR_STOP=1 -c "$1"',
         "check",
         query,
@@ -242,6 +245,14 @@ def sql(query: str, invalid: bool = False) -> str:
 def postgres() -> None:
     version = sql("SHOW server_version")
     assert version.startswith("17.") and sql("SELECT 1") == "1"
+    assert sql("SELECT inet_client_addr() IS NOT NULL") == "t"
+    assert (
+        sql(
+            "SELECT count(*) FROM pg_hba_file_rules "
+            "WHERE type='host' AND auth_method='trust'"
+        )
+        == "0"
+    )
     sql("SELECT 1", invalid=True)
     report(f"E: PostgreSQL {version}, authenticated SELECT 1 and bad password rejected")
     mount = (
